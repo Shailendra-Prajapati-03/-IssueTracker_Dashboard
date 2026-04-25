@@ -22,8 +22,6 @@ def get_chart_stats(sheet_name=None, connection=None, status_filter=None, search
         all_issues = all_issues.filter(connection=connection)
     if sheet_name and sheet_name != 'all':
         all_issues = all_issues.filter(sheet_name=sheet_name)
-    if status_filter:
-        all_issues = all_issues.filter(status=status_filter)
     if search_query:
         all_issues = all_issues.filter(
             Q(issue_message__icontains=search_query) |
@@ -32,10 +30,22 @@ def get_chart_stats(sheet_name=None, connection=None, status_filter=None, search
         )
     all_issues = all_issues.order_by('-created_at')
     
-    total_count = all_issues.count()
-    fixed_count = all_issues.filter(status='Fixed').count()
-    pending_count = all_issues.filter(status='Pending').count()
+    # Calculate counts based on current connection/sheet but BEFORE status filter
+    # This ensures buttons always show the correct global counts for the current tab
+    base_counts_query = Issue.objects.all()
+    if connection:
+        base_counts_query = base_counts_query.filter(connection=connection)
+    if sheet_name and sheet_name != 'all':
+        base_counts_query = base_counts_query.filter(sheet_name=sheet_name)
+    
+    total_count = base_counts_query.count()
+    fixed_count = base_counts_query.filter(status='Fixed').count()
+    pending_count = base_counts_query.filter(status='Pending').count()
     unknown_count = total_count - fixed_count - pending_count
+    
+    # Now apply status filter to all_issues for the actual list/charts
+    if status_filter:
+        all_issues = all_issues.filter(status=status_filter)
     
     completion_rate = round((fixed_count / total_count * 100), 1) if total_count > 0 else 0
     fixed_pct = round((fixed_count / total_count * 100), 1) if total_count > 0 else 0

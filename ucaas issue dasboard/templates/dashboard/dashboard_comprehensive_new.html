@@ -1,0 +1,926 @@
+{% extends "dashboard/base_premium.html" %}
+
+{% block title %}Issue Performance Report - Issue Tracker Pro{% endblock %}
+
+{% block extra_css %}
+<!-- Global premium select styles are inherited from base_premium.html -->
+{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">ISSUE PERFORMANCE REPORT</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Track and analyze issue resolution across your projects</p>
+    </div>
+    
+        <!-- Dashboard Actions -->
+        <div class="flex items-center gap-3">
+        
+        <!-- Sheet Tabs Dropdown (Only for current file) -->
+        {% if current_connection and sheet_names %}
+        <div class="flex items-center gap-1 sm:gap-2">
+            <label class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 whitespace-nowrap">📑 Tab:</label>
+            <select id="tabSelector" onchange="changeTab(this.value)" class="px-3 sm:px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm min-w-[120px] max-w-[180px] truncate shadow-sm hover:border-indigo-400 transition-all cursor-pointer">
+                <option value="all" {% if not active_sheet or active_sheet == 'all' %}selected{% endif %}>All Tabs</option>
+                {% for sheet in sheet_names %}
+                <option value="{{ sheet }}" {% if sheet == active_sheet %}selected{% endif %}>{{ sheet }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        
+        <!-- Add New Button -->
+        <a href="{% url 'upload_csv' %}" class="px-2 sm:px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap">
+            <i class="ph ph-plus mr-1"></i> New Upload
+        </a>
+    </div>
+</div>
+
+<!-- Active Sheet Name Display -->
+{% if active_sheet %}
+<div class="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg">
+    <p class="text-sm text-indigo-700 dark:text-indigo-300">
+        <i class="ph ph-file-text mr-2"></i>
+        Currently viewing: <strong class="font-semibold">{{ active_sheet }}</strong>
+    </p>
+</div>
+{% endif %}
+
+<!-- Empty State - No Connections -->
+{% if not current_connection and not uploaded_files %}
+<div class="flex items-center justify-center min-h-[60vh]">
+    <div class="text-center max-w-md">
+        <div class="w-24 h-24 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg class="w-12 h-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-3">No Data Available</h2>
+        <p class="text-slate-500 dark:text-slate-400 mb-8">You haven't uploaded any files or connected any live sheets yet. Get started by uploading a file or connecting to a live sheet.</p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <a href="{% url 'upload_csv' %}" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium transition flex items-center justify-center gap-2">
+                <i class="ph ph-cloud-arrow-up"></i> Upload Now
+            </a>
+            <a href="{% url 'connect_sheet' %}" class="px-6 py-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg font-medium transition flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>
+                </svg>
+                Connect Live Sheet
+            </a>
+        </div>
+    </div>
+</div>
+{% else %}
+
+<!-- Top KPI Cards Row -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <!-- Total Issues -->
+    <a href="javascript:void(0)" onclick="setFilter('status', '')" class="block bg-white dark:bg-slate-800 rounded-xl p-3 shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer ring-2 ring-transparent transition-shadow" id="card-total">
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">Total Issues</p>
+        <p class="text-xl font-bold text-slate-900 dark:text-white" data-stat="total">{{ stats.total_count|default:"0" }}</p>
+    </a>
+    
+    <!-- Fixed Issues -->
+    <a href="javascript:void(0)" onclick="setFilter('status', 'Fixed')" class="block bg-white dark:bg-slate-800 rounded-xl p-3 shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-teal-300 dark:hover:border-teal-700 transition-all cursor-pointer ring-2 ring-transparent transition-shadow" id="card-fixed">
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">Fixed Issues</p>
+        <p class="text-xl font-bold text-teal-600" data-stat="fixed">{{ stats.fixed_count|default:"0" }}</p>
+    </a>
+    
+    <!-- Pending Issues -->
+    <a href="javascript:void(0)" onclick="setFilter('status', 'Pending')" class="block bg-white dark:bg-slate-800 rounded-xl p-3 shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-rose-300 dark:hover:border-rose-700 transition-all cursor-pointer ring-2 ring-transparent transition-shadow" id="card-pending">
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">Pending Issues</p>
+        <p class="text-xl font-bold text-rose-500" data-stat="pending">{{ stats.pending_count|default:"0" }}</p>
+    </a>
+    
+    <!-- Unknown Issues -->
+    <a href="javascript:void(0)" onclick="setFilter('status', 'Unknown')" class="block bg-white dark:bg-slate-800 rounded-xl p-3 shadow-sm border border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-amber-300 dark:hover:border-amber-700 transition-all cursor-pointer ring-2 ring-transparent transition-shadow" id="card-unknown">
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium mb-0.5">Unknown Issues</p>
+        <p class="text-xl font-bold text-amber-500" data-stat="unknown">{{ stats.unknown_count|default:"0" }}</p>
+    </a>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+    <!-- Team Roles Pie Chart (Issues by Component) -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-slate-200 dark:border-slate-700 h-[300px] flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+            <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300">Issues by Component</h4>
+            <span id="componentChartTotal" class="text-[10px] px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full font-medium">{{ stats.component_chart_total|default:"0" }} Total</span>
+        </div>
+        <div class="flex flex-row h-full overflow-hidden items-center gap-4">
+            <div class="w-1/2 h-full relative">
+                <canvas id="teamRolesChart"></canvas>
+            </div>
+            <div class="w-1/2 h-full overflow-y-auto pr-2 custom-scrollbar" id="teamRolesLegend">
+                <!-- Legend items with colors - showing actual component names from data -->
+                {% for label in stats.comp_labels %}
+                <div class="flex items-center justify-between py-2 border-b border-slate-50 dark:border-slate-700/50 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700/30 px-1 rounded transition-colors">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <span class="w-3 h-3 rounded-full flex-shrink-0" style="background:{% cycle '#ec4899' '#f97316' '#8b5cf6' '#14b8a6' '#3b82f6' '#f59e0b' '#ef4444' '#10b981' %}"></span>
+                        <span class="text-xs text-slate-600 dark:text-slate-400 truncate" title="{{ label }}">{{ label|default:"Unknown" }}</span>
+                    </div>
+                    <span class="text-xs font-bold text-slate-900 dark:text-white ml-2 js-comp-count" data-index="{{ forloop.counter0 }}">-</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Planned vs Actual Task Completion -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-slate-200 dark:border-slate-700 h-[300px] flex flex-col">
+        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">Planned vs. Actual Task Completion</h4>
+        <div class="flex-1 min-h-0">
+            <canvas id="plannedActualChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Task Completion Percentage -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl p-4 shadow-sm border border-slate-200 dark:border-slate-700 h-[300px] flex flex-col">
+        <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">Task Completion Rate</h4>
+        <div class="flex-1 relative flex items-center justify-center min-h-0">
+            <canvas id="completionGaugeChart"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none" data-stat="completion">
+                <span class="text-4xl font-black text-teal-600">{{ stats.completion_rate|default:"0" }}%</span>
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-wider">Completed</span>
+            </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+            <div class="text-center">
+                <span class="block text-lg font-bold text-teal-600">{{ stats.fixed_count|default:"0" }}</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Fixed</span>
+            </div>
+            <div class="text-center border-x border-slate-100 dark:border-slate-700">
+                <span class="block text-lg font-bold text-rose-500">{{ stats.pending_count|default:"0" }}</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Pending</span>
+            </div>
+            <div class="text-center">
+                <span class="block text-lg font-bold text-amber-500">{{ stats.unknown_count|default:"0" }}</span>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Unknown</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary + Status Row -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Tasks Summary Table Section -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden h-[300px] flex flex-col">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-tight">Tasks Summary by Resource</h3>
+            <span class="text-[10px] text-slate-500">Showing all data</span>
+        </div>
+        <div class="flex-1 overflow-y-auto custom-scrollbar">
+            <table class="w-full text-xs">
+                <thead class="bg-teal-500 text-white sticky top-0 z-10">
+                    <tr>
+                        <th class="px-3 py-2 text-left font-bold uppercase tracking-wider">Component</th>
+                        <th class="px-3 py-2 text-center font-bold uppercase tracking-wider">Total</th>
+                        <th class="px-3 py-2 text-center font-bold uppercase tracking-wider">Fixed</th>
+                        <th class="px-3 py-2 text-center font-bold uppercase tracking-wider">Pending</th>
+                        <th class="px-3 py-2 text-center font-bold uppercase tracking-wider">Rate</th>
+                    </tr>
+                </thead>
+                <tbody id="resource-summary-body">
+                    {% for resource in stats.resource_stats %}
+                    <tr class="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                        <td class="px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200">
+                            <a href="javascript:void(0)" onclick="setFilter('search', '{{ resource.component_name|escapejs }}')" class="hover:text-indigo-600 transition-colors">
+                                {{ resource.component_name|truncatechars:25 }}
+                            </a>
+                        </td>
+                        <td class="px-3 py-2.5 text-center font-semibold">{{ resource.total }}</td>
+                        <td class="px-3 py-2.5 text-center text-teal-600 font-bold">{{ resource.fixed }}</td>
+                        <td class="px-3 py-2.5 text-center text-rose-500 font-bold">{{ resource.pending }}</td>
+                        <td class="px-3 py-2.5 text-center">
+                            <span class="px-2 py-0.5 rounded-full {% if resource.completion_pct >= 80 %}bg-teal-100 text-teal-700{% elif resource.completion_pct >= 50 %}bg-yellow-100 text-yellow-700{% else %}bg-rose-100 text-rose-700{% endif %} font-bold text-[10px]">
+                                {{ resource.completion_pct }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-slate-400 italic">No data processed for this view</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Issues by Component Status -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-[300px] flex flex-col">
+        <div class="flex justify-between items-center mb-4">
+            <h4 class="text-sm font-semibold text-slate-700 dark:text-slate-300">Issues by Component Status</h4>
+            <div class="flex items-center gap-3 text-[9px] font-bold uppercase">
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-teal-500"></span><span class="text-teal-600">Fixed</span></div>
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-rose-500"></span><span class="text-rose-600">Pending</span></div>
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-amber-400"></span><span class="text-amber-600">Unknown</span></div>
+            </div>
+        </div>
+        <div class="flex-1 min-h-0">
+            <canvas id="componentStatusChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Issues Table Section -->
+<div class="mt-6 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-3">
+        <a href="javascript:void(0)" onclick="setFilter('status', '')" class="px-4 py-2 bg-teal-500 text-white text-sm font-medium rounded-lg hover:bg-teal-600 transition-colors" id="btn-total">View All Issues</a>
+        <a href="javascript:void(0)" onclick="setFilter('status', 'Fixed')" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors" id="btn-fixed">Fixed</a>
+        <a href="javascript:void(0)" onclick="setFilter('status', 'Pending')" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors" id="btn-pending">Pending</a>
+        <a href="javascript:void(0)" onclick="setFilter('status', 'Unknown')" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors" id="btn-unknown">Unknown</a>
+        
+        <div class="flex items-center gap-2 ml-auto">
+            <a href="{% url 'upload_csv' %}" class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-2">
+                <i class="ph ph-upload-simple"></i> Upload
+            </a>
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 uppercase font-medium text-xs">
+                <tr>
+                    <th class="px-4 py-3">ID</th>
+                    <th class="px-4 py-3">Component</th>
+                    <th class="px-4 py-3">Message</th>
+                    <th class="px-4 py-3">Status</th>
+                </tr>
+            </thead>
+            <tbody id="issues-table-body" class="divide-y divide-slate-200 dark:divide-slate-700">
+                {% for issue in issues_page %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                    <td class="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">{{ issue.issue_id|default:"-" }}</td>
+                    <td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{{ issue.component_name|default:"-" }}</td>
+                    <td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300 max-w-xs truncate" title="{{ issue.issue_message }}">{{ issue.issue_message|default:"-" }}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 text-xs font-medium rounded-full 
+                            {% if issue.status == 'Fixed' %}bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400
+                            {% elif issue.status == 'Pending' %}bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400
+                            {% else %}bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400{% endif %}">
+                            {{ issue.status|default:"Unknown" }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="px-4 py-8 text-center text-slate-400">No issues found for this filter</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if issues_page.has_other_pages %}
+    <div class="p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-700/50">
+        <div class="text-sm text-slate-500">
+            Page <span id="current-page-num">{{ issues_page.number }}</span> of <span id="total-pages-num">{{ issues_page.paginator.num_pages }}</span>
+        </div>
+        <div class="flex items-center gap-2" id="pagination-controls">
+            {% if issues_page.has_previous %}
+            <a href="javascript:void(0)" onclick="changePage({{ issues_page.previous_page_number }})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">Previous</a>
+            {% endif %}
+            
+            {% for i in issues_page.paginator.page_range %}
+                {% if issues_page.number == i %}
+                    <span class="px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-600 font-bold rounded">{{ i }}</span>
+                {% elif i > issues_page.number|add:"-3" and i < issues_page.number|add:"3" %}
+                    <a href="javascript:void(0)" onclick="changePage({{ i }})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">{{ i }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if issues_page.has_next %}
+            <a href="javascript:void(0)" onclick="changePage({{ issues_page.next_page_number }})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+<!-- Drill-down Modal -->
+<div id="drilldownModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-5xl max-h-[90vh] flex flex-col transform scale-95 transition-transform duration-300">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center">
+            <div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" id="drilldownTitle">Component Details</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400" id="drilldownSubtitle">Detailed records for this selection</p>
+            </div>
+            <button type="button" onclick="closeDrillDown()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                <i class="ph ph-x text-lg"></i>
+            </button>
+        </div>
+        <div class="p-4 flex-1 overflow-y-auto custom-scrollbar">
+            <div id="drilldownLoading" class="flex flex-col items-center justify-center py-12 hidden">
+                <i class="ph ph-spinner animate-spin text-4xl text-indigo-500 mb-4"></i>
+                <p class="text-slate-500 font-medium">Loading details...</p>
+            </div>
+            <div id="drilldownContent" class="hidden">
+                <table class="w-full text-xs border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+                    <thead class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        <tr>
+                            <th class="px-3 py-2 text-left font-bold uppercase">ID</th>
+                            <th class="px-3 py-2 text-left font-bold uppercase">Component</th>
+                            <th class="px-3 py-2 text-left font-bold uppercase">Message</th>
+                            <th class="px-3 py-2 text-left font-bold uppercase">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="drilldownTableBody" class="divide-y divide-slate-200 dark:divide-slate-700">
+                        <!-- Rows will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if current_connection or uploaded_files %}
+<script>
+    // Chart Data
+    const chartData = {{ chart_data_json|safe }};
+    
+    // Live Dashboard Auto-Refresh
+    const dashboardConnectionId = {{ current_connection.id|default:"null" }};
+    const currentConnectionType = "{{ current_connection.connection_type|default:'' }}";
+    
+    let currentFilters = {
+        sheet: "{{ active_sheet|default:'' }}",
+        status: "{{ current_status|default:'' }}",
+        search: "{{ search_query|default:'' }}",
+        page: 1
+    };
+    
+    let charts = {};
+    
+    // Check if this is a live connection (Google Sheets or Excel Online)
+    const isLiveConnection = currentConnectionType === 'google_sheets' || currentConnectionType === 'excel_online';
+    
+    // Function to set a filter and trigger an update without reloading the page
+    function setFilter(type, value) {
+        currentFilters[type] = value;
+        if (type !== 'page') {
+            currentFilters.page = 1;
+        }
+        refreshDashboardData();
+        updateActiveUI();
+    }
+    
+    function changePage(page) {
+        setFilter('page', page);
+    }
+    
+    // Visually update the active states of buttons/cards based on filters
+    function updateActiveUI() {
+        // Update top cards
+        const statuses = ['', 'Fixed', 'Pending', 'Unknown'];
+        const types = ['total', 'fixed', 'pending', 'unknown'];
+        
+        statuses.forEach((s, i) => {
+            const card = document.getElementById(`card-${types[i]}`);
+            const btn = document.getElementById(`btn-${types[i]}`);
+            if (!card || !btn) return;
+            
+            if (currentFilters.status === s) {
+                card.classList.add('ring-indigo-500', 'dark:ring-indigo-400');
+                btn.classList.add('bg-indigo-600', 'text-white');
+                btn.classList.remove('bg-slate-100', 'dark:bg-slate-700', 'text-slate-700', 'dark:text-slate-200');
+            } else {
+                card.classList.remove('ring-indigo-500', 'dark:ring-indigo-400');
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'dark:bg-slate-700', 'text-slate-700', 'dark:text-slate-200');
+            }
+        });
+        
+        // Ensure "View All Issues" button defaults to primary styling if no status is selected
+        const btnTotal = document.getElementById('btn-total');
+        if (currentFilters.status === '') {
+            btnTotal.classList.add('bg-teal-500', 'text-white');
+            btnTotal.classList.remove('bg-indigo-600', 'bg-slate-100', 'dark:bg-slate-700');
+        } else {
+            btnTotal.classList.remove('bg-teal-500');
+        }
+    }
+    
+    // Function to update dashboard with live data
+    async function refreshDashboardData() {
+        if (!dashboardConnectionId) return;
+        
+        try {
+            const url = new URL('/api/dashboard/live/', window.location.origin);
+            url.searchParams.set('connection', dashboardConnectionId);
+            if (currentFilters.sheet) url.searchParams.set('sheet', currentFilters.sheet);
+            if (currentFilters.status) url.searchParams.set('status', currentFilters.status);
+            if (currentFilters.search) url.searchParams.set('search', currentFilters.search);
+            if (currentFilters.page) url.searchParams.set('page', currentFilters.page);
+            
+            // Add a subtle loading indicator
+            document.body.classList.add('cursor-wait');
+            
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed to fetch');
+            
+            const data = await response.json();
+            
+            // Update UI components seamlessly
+            updateStatsCards(data.stats);
+            updateCharts(data.stats);
+            updateResourceTable(data.stats);
+            updateIssuesTable(data.issues);
+            updatePagination(data);
+            
+            // Show last sync time
+            if (data.last_sync) {
+                showLastSyncTime(data.last_sync);
+            }
+            
+        } catch (error) {
+            console.error('Live refresh error:', error);
+        } finally {
+            document.body.classList.remove('cursor-wait');
+        }
+    }
+    
+    // Update stats cards
+    function updateStatsCards(stats) {
+        if (stats.total_count !== undefined) {
+            const totalEl = document.querySelector('[data-stat="total"]');
+            if (totalEl) totalEl.textContent = stats.total_count;
+        }
+        if (stats.fixed_count !== undefined) {
+            const fixedEl = document.querySelector('[data-stat="fixed"]');
+            if (fixedEl) fixedEl.textContent = stats.fixed_count;
+        }
+        if (stats.pending_count !== undefined) {
+            const pendingEl = document.querySelector('[data-stat="pending"]');
+            if (pendingEl) pendingEl.textContent = stats.pending_count;
+        }
+        if (stats.unknown_count !== undefined) {
+            const unknownEl = document.querySelector('[data-stat="unknown"]');
+            if (unknownEl) unknownEl.textContent = stats.unknown_count;
+        }
+        
+        // Update completion rate
+        if (stats.completion_rate !== undefined) {
+            const completionEl = document.querySelector('[data-stat="completion"]');
+            if (completionEl) completionEl.textContent = stats.completion_rate + '%';
+        }
+        
+        // Update component chart total
+        if (stats.component_chart_total !== undefined) {
+            const compTotalEl = document.getElementById('componentChartTotal');
+            if (compTotalEl) compTotalEl.textContent = stats.component_chart_total + ' Total';
+        }
+    }
+    
+    // Update all charts with new data
+    function updateCharts(stats) {
+        // Update Team Roles Chart
+        if (charts.teamRoles && stats.comp_labels && stats.comp_total) {
+            charts.teamRoles.data.labels = stats.comp_labels;
+            charts.teamRoles.data.datasets[0].data = stats.comp_total;
+            charts.teamRoles.update('none');
+        }
+        
+        // Update Planned vs Actual Bar Chart
+        if (charts.plannedActual && stats.comp_labels) {
+            charts.plannedActual.data.labels = stats.comp_labels.slice(0, 4);
+            charts.plannedActual.data.datasets[0].data = stats.comp_total.slice(0, 4);
+            charts.plannedActual.data.datasets[1].data = stats.comp_fixed.slice(0, 4);
+            charts.plannedActual.update('none');
+        }
+        
+        // Update Component Status Chart
+        if (charts.componentStatus && stats.comp_status_labels) {
+            charts.componentStatus.data.labels = stats.comp_status_labels;
+            charts.componentStatus.data.datasets[0].data = stats.comp_status_fixed;
+            charts.componentStatus.data.datasets[1].data = stats.comp_status_pending;
+            charts.componentStatus.data.datasets[2].data = stats.comp_status_unknown;
+            charts.componentStatus.update('none');
+        }
+        
+        // Update Completion Gauge
+        if (charts.completion && stats.completion_rate !== undefined) {
+            const remainingRate = 100 - stats.completion_rate;
+            charts.completion.data.datasets[0].data = [stats.completion_rate, remainingRate];
+            charts.completion.update('none');
+        }
+        
+        // Update Legend manually
+        updateChartLegend(stats);
+    }
+    
+    function updateChartLegend(stats) {
+        const legendContainer = document.getElementById('teamRolesLegend');
+        if (!legendContainer || !stats.comp_labels) return;
+        
+        const colors = ['#ec4899', '#f97316', '#8b5cf6', '#14b8a6', '#3b82f6', '#f59e0b', '#ef4444', '#10b981'];
+        
+        let html = '';
+        stats.comp_labels.forEach((label, i) => {
+            const color = colors[i % colors.length];
+            const total = stats.comp_total[i] || 0;
+            html += `
+                <div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700 last:border-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${color}"></span>
+                        <span class="text-slate-700 dark:text-slate-300 truncate max-w-[80px]" title="${label}">${label.substring(0,12)}</span>
+                    </div>
+                    <span class="font-semibold text-slate-900 dark:text-white">${total}</span>
+                </div>
+            `;
+        });
+        legendContainer.innerHTML = html;
+    }
+    
+    // Update Resource Summary Table
+    function updateResourceTable(stats) {
+        const tbody = document.getElementById('resource-summary-body');
+        if (!tbody || !stats.resource_stats) return;
+        
+        if (stats.resource_stats.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="px-2 py-4 text-center text-slate-400">No data available</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = stats.resource_stats.map(resource => {
+            const completionPct = resource.total > 0 ? Math.round((resource.fixed / resource.total) * 100) : 0;
+            let colorClass = 'text-rose-600';
+            if (completionPct >= 80) colorClass = 'text-teal-600';
+            else if (completionPct >= 50) colorClass = 'text-yellow-600';
+            
+            return `
+                <tr class="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                    <td class="px-2 py-2 font-medium text-slate-700 dark:text-slate-200">
+                        <a href="javascript:void(0)" onclick="setFilter('search', '${resource.component_name}')" class="hover:text-indigo-600 transition-colors">
+                            ${resource.component_name.substring(0, 20)}
+                        </a>
+                    </td>
+                    <td class="px-2 py-2 text-center">${resource.total}</td>
+                    <td class="px-2 py-2 text-center text-teal-600">${resource.fixed}</td>
+                    <td class="px-2 py-2 text-center text-rose-500">${resource.pending}</td>
+                    <td class="px-2 py-2 text-center">
+                        <span class="${colorClass}">${completionPct}%</span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+    
+    // Update issues table
+    function updateIssuesTable(issues) {
+        const tbody = document.getElementById('issues-table-body');
+        if (!tbody || !issues) return;
+        
+        tbody.innerHTML = issues.map(issue => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                <td class="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white">${issue.issue_id || '-'}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">${issue.component_name || '-'}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 dark:text-slate-300 max-w-xs truncate" title="${issue.issue_message || ''}">${issue.issue_message || '-'}</td>
+                <td class="px-4 py-3">
+                    <span class="px-2 py-1 text-xs font-medium rounded-full ${getStatusClass(issue.status)}">${issue.status || 'Unknown'}</span>
+                </td>
+            </tr>
+        `).join('');
+    }
+    
+    // Update pagination controls dynamically
+    function updatePagination(data) {
+        const currentPageSpan = document.getElementById('current-page-num');
+        const totalPagesSpan = document.getElementById('total-pages-num');
+        if (currentPageSpan) currentPageSpan.textContent = data.current_page;
+        if (totalPagesSpan) totalPagesSpan.textContent = data.num_pages;
+
+        const paginationControls = document.getElementById('pagination-controls');
+        if (!paginationControls) return;
+
+        let html = '';
+
+        if (data.has_previous) {
+            html += `<a href="javascript:void(0)" onclick="changePage(${data.current_page - 1})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">Previous</a>`;
+        }
+
+        const totalPages = data.num_pages;
+        const current = data.current_page;
+        let startPage = Math.max(1, current - 2);
+        let endPage = Math.min(totalPages, current + 2);
+
+        if (startPage > 1) {
+            html += `<a href="javascript:void(0)" onclick="changePage(1)" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">1</a>`;
+            if (startPage > 2) html += `<span class="px-2 text-slate-400">...</span>`;
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            if (i === current) {
+                html += `<span class="px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-600 font-bold rounded">${i}</span>`;
+            } else {
+                html += `<a href="javascript:void(0)" onclick="changePage(${i})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">${i}</a>`;
+            }
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += `<span class="px-2 text-slate-400">...</span>`;
+            html += `<a href="javascript:void(0)" onclick="changePage(${totalPages})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">${totalPages}</a>`;
+        }
+
+        if (data.has_next) {
+            html += `<a href="javascript:void(0)" onclick="changePage(${data.current_page + 1})" class="px-3 py-1 bg-white border border-slate-300 rounded text-slate-600 hover:bg-slate-50 transition-colors">Next</a>`;
+        }
+
+        paginationControls.innerHTML = html;
+    }
+    
+    // Get status CSS class
+    function getStatusClass(status) {
+        switch(status) {
+            case 'Fixed': return 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400';
+            case 'Pending': return 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400';
+            default: return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
+        }
+    }
+    
+    // Show last sync time
+    function showLastSyncTime(syncTime) {
+        let indicator = document.getElementById('live-sync-indicator');
+        if (!indicator) {
+            indicator = document.createElement('div');
+            indicator.id = 'live-sync-indicator';
+            indicator.className = 'fixed bottom-4 right-4 px-4 py-2 bg-green-500 text-white text-sm rounded-lg shadow-lg flex items-center gap-2 z-50';
+            document.body.appendChild(indicator);
+        }
+        const time = new Date(syncTime).toLocaleTimeString();
+        indicator.innerHTML = `<span class="animate-pulse">●</span> Live - Updated at ${time}`;
+    }
+    
+    // Start auto-refresh for live connections
+    if (isLiveConnection) {
+        // Initial refresh
+        refreshDashboardData();
+        // Refresh every 30 seconds
+        setInterval(refreshDashboardData, 30000);
+        // Show live indicator
+        showLiveIndicator();
+    }
+    
+    function showLiveIndicator() {
+        const indicator = document.createElement('div');
+        indicator.id = 'live-indicator';
+        indicator.className = 'fixed top-20 right-4 px-3 py-1 bg-green-500 text-white text-xs font-medium rounded-full shadow-lg flex items-center gap-1 z-50';
+        indicator.innerHTML = '<span class="w-2 h-2 bg-white rounded-full animate-pulse"></span> LIVE';
+        document.body.appendChild(indicator);
+    }
+
+    // Team Roles Pie Chart
+    const teamRolesCtx = document.getElementById('teamRolesChart').getContext('2d');
+    charts.teamRoles = new Chart(teamRolesCtx, {
+        type: 'pie',
+        data: {
+            labels: chartData.comp_labels,
+            datasets: [{
+                data: chartData.comp_total,
+                backgroundColor: ['#ec4899', '#f97316', '#8b5cf6', '#14b8a6', '#3b82f6', '#f59e0b', '#ef4444'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    const index = elements[0].index;
+                    const componentName = charts.teamRoles.data.labels[index];
+                    openDrillDown(componentName);
+                }
+            }
+        }
+    });
+
+    
+
+    // Planned vs Actual Bar Chart
+    const plannedActualCtx = document.getElementById('plannedActualChart').getContext('2d');
+    charts.plannedActual = new Chart(plannedActualCtx, {
+        type: 'bar',
+        data: {
+            labels: chartData.comp_labels.slice(0, 4),
+            datasets: [
+                {
+                    label: 'Planned',
+                    data: chartData.comp_total.slice(0, 4),
+                    backgroundColor: '#ec4899',
+                    borderRadius: 2
+                },
+                {
+                    label: 'Actual',
+                    data: chartData.comp_fixed.slice(0, 4),
+                    backgroundColor: '#14b8a6',
+                    borderRadius: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 8 } } },
+                y: { grid: { color: '#f3f4f6' }, ticks: { font: { size: 8 } } }
+            },
+            plugins: {
+                legend: { position: 'top', labels: { boxWidth: 8, font: { size: 8 } } }
+            },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    const index = elements[0].index;
+                    const componentName = charts.plannedActual.data.labels[index];
+                    openDrillDown(componentName);
+                }
+            }
+        }
+    });
+
+    // Task Completion Gauge Chart
+    const completionRate = {{ stats.completion_rate|default:0 }};
+    const remainingRate = 100 - completionRate;
+    const completionGaugeCtx = document.getElementById('completionGaugeChart').getContext('2d');
+    charts.completion = new Chart(completionGaugeCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Completed', 'Remaining'],
+            datasets: [{
+                data: [completionRate, remainingRate],
+                backgroundColor: ['#14b8a6', '#e5e7eb'],
+                borderWidth: 0,
+                circumference: 180,
+                rotation: 270
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '70%',
+            plugins: { legend: { display: false }, tooltip: { enabled: false } }
+        }
+    });
+
+    // Component Status Stacked Bar Chart - Shows Fixed/Pending/Unknown per Component
+    const componentStatusCtx = document.getElementById('componentStatusChart').getContext('2d');
+    charts.componentStatus = new Chart(componentStatusCtx, {
+        type: 'bar',
+        data: {
+            labels: chartData.comp_status_labels || chartData.comp_labels.slice(0, 10),
+            datasets: [
+                { 
+                    label: 'Fixed', 
+                    data: chartData.comp_status_fixed || chartData.comp_fixed.slice(0, 10), 
+                    backgroundColor: '#14b8a6' 
+                },
+                { 
+                    label: 'Pending', 
+                    data: chartData.comp_status_pending || chartData.comp_pending.slice(0, 10), 
+                    backgroundColor: '#f43f5e' 
+                },
+                { 
+                    label: 'Unknown', 
+                    data: chartData.comp_status_unknown || chartData.comp_total.slice(0, 10).map((total, i) => 
+                        total - (chartData.comp_fixed[i] || 0) - (chartData.comp_pending[i] || 0)
+                    ), 
+                    backgroundColor: '#fbbf24' 
+                }
+            ]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { size: 9 } } },
+                y: { stacked: true, grid: { display: false }, ticks: { font: { size: 9 } } }
+            },
+            plugins: { legend: { display: false } },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    const index = elements[0].index;
+                    const componentName = charts.componentStatus.data.labels[index];
+                    openDrillDown(componentName);
+                }
+            }
+        }
+    });
+
+    // Drill Down Logic
+    async function openDrillDown(component) {
+        if (!dashboardConnectionId) return;
+        
+        document.getElementById('drilldownTitle').textContent = component + ' Details';
+        document.getElementById('drilldownModal').classList.remove('hidden');
+        setTimeout(() => {
+            document.getElementById('drilldownModal').classList.remove('opacity-0');
+            document.getElementById('drilldownModal').firstElementChild.classList.remove('scale-95');
+        }, 10);
+        
+        document.getElementById('drilldownLoading').classList.remove('hidden');
+        document.getElementById('drilldownContent').classList.add('hidden');
+        
+        try {
+            const url = new URL('/api/dashboard/live/', window.location.origin);
+            url.searchParams.set('connection', dashboardConnectionId);
+            if (currentFilters.sheet) url.searchParams.set('sheet', currentFilters.sheet);
+            if (currentFilters.status) url.searchParams.set('status', currentFilters.status);
+            url.searchParams.set('component', component);
+            
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Failed to fetch drilldown data');
+            
+            const data = await response.json();
+            const tbody = document.getElementById('drilldownTableBody');
+            
+            if (data.issues && data.issues.length > 0) {
+                tbody.innerHTML = data.issues.map(issue => `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                        <td class="px-3 py-2 text-slate-900 dark:text-white font-medium">${issue.issue_id || '-'}</td>
+                        <td class="px-3 py-2 text-slate-600 dark:text-slate-300">${issue.component_name || '-'}</td>
+                        <td class="px-3 py-2 text-slate-600 dark:text-slate-300 max-w-md truncate" title="${issue.issue_message || ''}">${issue.issue_message || '-'}</td>
+                        <td class="px-3 py-2">
+                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${getStatusClass(issue.status)}">${issue.status || 'Unknown'}</span>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-3 py-8 text-center text-slate-400">No detailed records found</td></tr>';
+            }
+            
+            document.getElementById('drilldownLoading').classList.add('hidden');
+            document.getElementById('drilldownContent').classList.remove('hidden');
+        } catch (error) {
+            console.error('Drilldown error:', error);
+            document.getElementById('drilldownLoading').classList.add('hidden');
+        }
+    }
+    
+    function closeDrillDown() {
+        document.getElementById('drilldownModal').classList.add('opacity-0');
+        document.getElementById('drilldownModal').firstElementChild.classList.add('scale-95');
+        setTimeout(() => {
+            document.getElementById('drilldownModal').classList.add('hidden');
+        }, 300);
+    }
+
+    // Change sheet function (Legacy)
+    function changeSheet(sheetName) {
+        setFilter('sheet', sheetName);
+    }
+    
+    // Change uploaded file
+    function changeFile(connectionId) {
+        const url = new URL(window.location.href);
+        if (connectionId) {
+            url.searchParams.set('connection', connectionId);
+        }
+        url.searchParams.delete('sheet');
+        window.location.href = url.toString();
+    }
+    
+    // Change sheet tab
+    function changeTab(sheetName) {
+        if (sheetName === 'all') {
+            setFilter('sheet', '');
+        } else {
+            setFilter('sheet', sheetName);
+        }
+    }
+    
+    // Legacy function (keep for compatibility)
+    function changeDataSource(value) {
+        const url = new URL(window.location.href);
+        
+        if (value === 'all') {
+            url.searchParams.delete('connection');
+            url.searchParams.delete('sheet');
+        } else if (value === 'all_sheets') {
+            url.searchParams.delete('sheet');
+        } else if (value.startsWith('conn:')) {
+            const connId = value.replace('conn:', '');
+            url.searchParams.set('connection', connId);
+            url.searchParams.delete('sheet');
+        } else if (value.startsWith('sheet:')) {
+            const sheetName = value.replace('sheet:', '');
+            url.searchParams.set('sheet', sheetName);
+        }
+        
+        window.location.href = url.toString();
+    }
+
+    // Fill component counts in legend
+    const compTotals = {{ stats.comp_total|safe|default:"[]" }};
+    document.querySelectorAll('.js-comp-count').forEach(function(el) {
+        const idx = parseInt(el.dataset.index);
+        if (compTotals && compTotals[idx] !== undefined) {
+            el.textContent = compTotals[idx];
+        } else {
+            el.textContent = '0';
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}
