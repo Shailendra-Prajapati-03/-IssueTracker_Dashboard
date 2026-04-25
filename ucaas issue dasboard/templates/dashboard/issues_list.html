@@ -81,7 +81,7 @@
         {% if active_sheet %}
         <input type="hidden" name="sheet" value="{{ active_sheet }}">
         {% endif %}
-        <input type="text" name="search" value="{{ search_query }}" placeholder="Search issues..." class="flex-1 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 text-xs">
+        <input type="text" name="search" id="issuesSearchInput" value="{{ search_query }}" oninput="debounceIssuesSearch(this.value)" placeholder="Search issues..." class="flex-1 px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 text-xs">
         <button type="submit" class="px-3 py-1.5 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition-colors text-xs">
             <i class="ph ph-magnifying-glass"></i> Search
         </button>
@@ -95,7 +95,7 @@
 
 <!-- Issues Table -->
 <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto custom-scrollbar">
         <table class="w-full text-xs issues-table">
             <thead class="bg-slate-50 dark:bg-slate-700">
                 <tr>
@@ -176,4 +176,34 @@
 </div>
 {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let searchTimeout;
+    function debounceIssuesSearch(query) {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            const url = new URL(window.location.href);
+            if (query) {
+                url.searchParams.set('search', query);
+            } else {
+                url.searchParams.delete('search');
+            }
+            // Preserve other filters
+            window.location.href = url.toString();
+        }, 600);
+    }
+
+    // Put focus at end of input on page load if search is active
+    document.addEventListener('DOMContentLoaded', () => {
+        const searchInput = document.getElementById('issuesSearchInput');
+        if (searchInput && searchInput.value) {
+            searchInput.focus();
+            const val = searchInput.value;
+            searchInput.value = '';
+            searchInput.value = val;
+        }
+    });
+</script>
 {% endblock %}

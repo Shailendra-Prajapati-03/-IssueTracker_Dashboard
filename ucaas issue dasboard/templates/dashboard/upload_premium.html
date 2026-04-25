@@ -81,7 +81,7 @@
                 <div class="flex items-start">
                     <i class="ph ph-magic-wand text-amber-500 text-xl mr-3 mt-0.5"></i>
                     <div class="flex-1">
-                        <p class="text-sm font-semibold text-amber-800 dark:text-amber-400">Intelligent Mapping Required</p>
+                        <p class="text-sm font-semibold text-amber-800 dark:text-amber-400" id="columnErrorTitle">Intelligent Mapping Required</p>
                         <p class="text-xs text-amber-700 dark:text-amber-500 mt-1" id="columnErrorMessage"></p>
                         
                         <!-- Manual Mapping UI -->
@@ -89,30 +89,53 @@
                             <p class="text-[11px] font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">Map Columns Manually:</p>
                             <p id="mappingValidationMsg" class="text-[10px] text-rose-600 dark:text-rose-400 font-medium">Please map all required columns to continue</p>
                             
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Issue ID (Optional)</label>
-                                    <select name="map_issue_id" class="mapping-select w-full px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <!-- Issue ID (Optional) -->
+                                <div class="relative group">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Issue ID</label>
+                                        <span class="text-[9px] px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-500 rounded uppercase font-bold">Optional</span>
+                                    </div>
+                                    <select name="map_issue_id" class="mapping-select w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 transition-all appearance-none cursor-pointer">
                                         <option value="">-- Auto-generate IDs --</option>
                                     </select>
+                                    <div class="smart-match-label hidden absolute right-8 top-[33px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse">Smart Match</div>
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Component Name</label>
-                                    <select name="map_component_name" class="mapping-select w-full px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs">
+
+                                <!-- Component Name (Required) -->
+                                <div class="relative group">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Category / Component</label>
+                                        <span class="text-[9px] px-1.5 py-0.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded uppercase font-bold required-badge">Required</span>
+                                    </div>
+                                    <select name="map_component_name" class="mapping-select w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-amber-900/50 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 transition-all appearance-none cursor-pointer">
                                         <option value="">-- Select Column --</option>
                                     </select>
+                                    <div class="smart-match-label hidden absolute right-8 top-[33px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse">Smart Match</div>
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">Issue Message</label>
-                                    <select name="map_issue_message" class="mapping-select w-full px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs">
+
+                                <!-- Issue Message (Required) -->
+                                <div class="relative group">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Issue / Task Name</label>
+                                        <span class="text-[9px] px-1.5 py-0.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded uppercase font-bold required-badge">Required</span>
+                                    </div>
+                                    <select name="map_issue_message" class="mapping-select w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-amber-900/50 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 transition-all appearance-none cursor-pointer">
                                         <option value="">-- Select Column --</option>
                                     </select>
+                                    <div class="smart-match-label hidden absolute right-8 top-[33px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse">Smart Match</div>
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1">MCM Comments</label>
-                                    <select name="map_mcm_comment" class="mapping-select w-full px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs">
+
+                                <!-- MCM Comments (Required) -->
+                                <div class="relative group">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Status / Comments</label>
+                                        <span class="text-[9px] px-1.5 py-0.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded uppercase font-bold required-badge">Required</span>
+                                    </div>
+                                    <select name="map_mcm_comment" class="mapping-select w-full px-3 py-2 bg-white dark:bg-slate-800 border-2 border-amber-200 dark:border-amber-900/50 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 transition-all appearance-none cursor-pointer">
                                         <option value="">-- Select Column --</option>
                                     </select>
+                                    <div class="smart-match-label hidden absolute right-8 top-[33px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse">Smart Match</div>
                                 </div>
                             </div>
                         </div>
@@ -356,21 +379,48 @@
         if (preview.missing && preview.missing.length > 0) {
             columnErrorMessage.textContent = `Auto-mapping failed for: ${preview.missing.join(', ')}. Please select columns manually below.`;
             columnError.classList.remove('hidden');
+            columnError.className = "mt-5 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl";
+            document.getElementById('columnErrorTitle').textContent = "Mapping Required";
             
             // Try to pre-select if mapped
             if (preview.mapped) {
-                if (preview.mapped.issue_id) document.querySelector('[name=map_issue_id]').value = preview.mapped.issue_id;
-                if (preview.mapped.component_name) document.querySelector('[name=map_component_name]').value = preview.mapped.component_name;
-                if (preview.mapped.issue_message) document.querySelector('[name=map_issue_message]').value = preview.mapped.issue_message;
-                if (preview.mapped.mcm_comment) document.querySelector('[name=map_mcm_comment]').value = preview.mapped.mcm_comment;
+                const isAI = preview.is_ai;
+                if (preview.mapped.issue_id) {
+                    const sel = document.querySelector('[name=map_issue_id]');
+                    sel.value = preview.mapped.issue_id;
+                    sel.setAttribute('data-auto', 'true');
+                    sel.setAttribute('data-ai', isAI ? 'true' : 'false');
+                }
+                if (preview.mapped.component_name) {
+                    const sel = document.querySelector('[name=map_component_name]');
+                    sel.value = preview.mapped.component_name;
+                    sel.setAttribute('data-auto', 'true');
+                    sel.setAttribute('data-ai', isAI ? 'true' : 'false');
+                }
+                if (preview.mapped.issue_message) {
+                    const sel = document.querySelector('[name=map_issue_message]');
+                    sel.value = preview.mapped.issue_message;
+                    sel.setAttribute('data-auto', 'true');
+                    sel.setAttribute('data-ai', isAI ? 'true' : 'false');
+                }
+                if (preview.mapped.mcm_comment) {
+                    const sel = document.querySelector('[name=map_mcm_comment]');
+                    sel.value = preview.mapped.mcm_comment;
+                    sel.setAttribute('data-auto', 'true');
+                    sel.setAttribute('data-ai', isAI ? 'true' : 'false');
+                }
             }
             updateMappingStatus(); // Check if mapping is complete
         } else if (preview.columns && preview.columns.length > 0 && !preview.missing) {
-             // For CSV with no missing columns, enable button
-             columnError.classList.add('hidden');
+             // PERFECT MATCH - SHOW DIRECT LOAD READY
+             columnError.classList.remove('hidden');
+             columnError.className = "mt-5 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl";
+             document.getElementById('columnErrorTitle').textContent = "Direct Load Ready";
+             document.getElementById('columnErrorTitle').className = "text-sm font-semibold text-emerald-800 dark:text-emerald-400";
+             columnErrorMessage.textContent = "All required columns were auto-detected. You can proceed directly to the dashboard.";
+             columnErrorMessage.className = "text-xs text-emerald-700 dark:text-emerald-500 mt-1";
+             document.getElementById('manualMappingUI').classList.add('hidden');
              uploadBtn.disabled = false;
-        } else if (!preview.missing) {
-             // Excel handle via validateSelectedSheet
         } else {
             columnError.classList.add('hidden');
             uploadBtn.disabled = false;
@@ -407,21 +457,74 @@
 
     // Helper to check if mapping is complete
     window.updateMappingStatus = function() {
-        const compName = document.querySelector('[name=map_component_name]').value;
-        const issueMsg = document.querySelector('[name=map_issue_message]').value;
-        const mcmComment = document.querySelector('[name=map_mcm_comment]').value;
+        const selects = {
+            'map_component_name': document.querySelector('[name=map_component_name]'),
+            'map_issue_message': document.querySelector('[name=map_issue_message]'),
+            'map_mcm_comment': document.querySelector('[name=map_mcm_comment]'),
+            'map_issue_id': document.querySelector('[name=map_issue_id]')
+        };
+        
         const msgElement = document.getElementById('mappingValidationMsg');
         const uploadBtn = document.getElementById('uploadBtn');
+        const headerCells = document.querySelectorAll('#previewHeader th');
 
-        const isComplete = compName && issueMsg && mcmComment;
+        let isComplete = true;
+        let selectedCols = Object.values(selects).map(s => s.value).filter(v => v);
+
+        // Required fields check
+        ['map_component_name', 'map_issue_message', 'map_mcm_comment'].forEach(name => {
+            const select = selects[name];
+            const badge = select.parentElement.querySelector('.required-badge');
+            const smartLabel = select.parentElement.querySelector('.smart-match-label');
+            
+            if (!select.value) {
+                isComplete = false;
+                select.classList.remove('border-emerald-500', 'dark:border-emerald-500/50');
+                select.classList.add('border-amber-400', 'dark:border-amber-900/50');
+                if (badge) {
+                    badge.textContent = "Required";
+                    badge.className = "text-[9px] px-1.5 py-0.5 bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded uppercase font-bold required-badge";
+                }
+                if (smartLabel) smartLabel.classList.add('hidden');
+            } else {
+                select.classList.remove('border-amber-400', 'dark:border-amber-900/50');
+                select.classList.add('border-emerald-500', 'dark:border-emerald-500/50');
+                if (badge) {
+                    badge.textContent = "Matched";
+                    badge.className = "text-[9px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded uppercase font-bold required-badge";
+                }
+                // Show smart match label if it's an auto-detection
+                if (smartLabel && select.getAttribute('data-auto') === 'true') {
+                    smartLabel.classList.remove('hidden');
+                    if (select.getAttribute('data-ai') === 'true') {
+                        smartLabel.textContent = "AI Suggested";
+                        smartLabel.className = "smart-match-label absolute right-8 top-[33px] px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse";
+                    } else {
+                        smartLabel.textContent = "Smart Match";
+                        smartLabel.className = "smart-match-label absolute right-8 top-[33px] px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 text-[8px] font-bold rounded uppercase tracking-tighter animate-pulse";
+                    }
+                }
+            }
+        });
+
+        // Update preview table highlighting
+        headerCells.forEach(th => {
+            if (selectedCols.includes(th.textContent.trim())) {
+                th.classList.add('bg-indigo-500', 'text-white');
+                th.classList.remove('bg-slate-100', 'dark:bg-slate-700', 'text-slate-600', 'dark:text-slate-300');
+            } else {
+                th.classList.remove('bg-indigo-500', 'text-white');
+                th.classList.add('bg-slate-100', 'dark:bg-slate-700', 'text-slate-600', 'dark:text-slate-300');
+            }
+        });
         
         if (isComplete) {
-            msgElement.textContent = "All required columns mapped successfully!";
-            msgElement.className = "text-[10px] text-emerald-600 dark:text-emerald-400 font-medium";
+            msgElement.textContent = "Structure verified. Data is ready for ingestion.";
+            msgElement.className = "text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider";
             uploadBtn.disabled = false;
         } else {
-            msgElement.textContent = "Please map all required columns to continue";
-            msgElement.className = "text-[10px] text-rose-600 dark:text-rose-400 font-medium";
+            msgElement.textContent = "Mapping incomplete. Please assign all required structural columns.";
+            msgElement.className = "text-[10px] text-rose-600 dark:text-rose-400 font-bold uppercase tracking-wider";
             uploadBtn.disabled = true;
         }
     }

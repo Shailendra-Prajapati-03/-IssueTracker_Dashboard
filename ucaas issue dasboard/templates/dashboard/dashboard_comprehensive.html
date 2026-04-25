@@ -15,8 +15,14 @@
     </div>
     
         <!-- Dashboard Actions -->
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
         
+        <!-- Global Search Bar -->
+        <div class="relative min-w-[200px] sm:min-w-[250px]">
+            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="dashboardSearch" value="{{ search_query|default:'' }}" oninput="debounceDashboardSearch(this.value)" placeholder="Search issues..." class="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm shadow-sm hover:border-indigo-400 transition-all">
+        </div>
+
         <!-- Sheet Tabs Dropdown (Only for current file) -->
         {% if current_connection and sheet_names %}
         <div class="flex items-center gap-1 sm:gap-2">
@@ -103,18 +109,18 @@
 <!-- Charts Row 1 (Ultra Compact 260px) -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
     <!-- Issues by Component Card (Compact Horizontal) -->
-    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-[260px] flex flex-col">
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-auto lg:h-[260px] flex flex-col">
         <div class="flex items-center justify-between mb-2 flex-shrink-0">
             <h4 class="text-xs font-semibold text-slate-600 dark:text-slate-300">Issues by Component</h4>
             <span class="text-[10px] px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full font-medium">{{ stats.component_chart_total|default:"0" }}</span>
         </div>
-        <div class="flex flex-row flex-1 min-h-0 gap-3">
+        <div class="flex flex-col lg:flex-row flex-1 min-h-0 gap-3">
             <!-- Left: Chart -->
-            <div class="w-1/2 relative flex items-center justify-center">
+            <div class="w-full lg:w-1/2 relative flex items-center justify-center min-h-[150px]">
                 <canvas id="teamRolesChart"></canvas>
             </div>
             <!-- Right: Legend -->
-            <div class="w-1/2 overflow-y-auto custom-scrollbar pr-2" id="teamRolesLegend">
+            <div class="w-full lg:w-1/2 overflow-y-auto custom-scrollbar pr-2 lg:max-h-full max-h-[150px]" id="teamRolesLegend">
                 <!-- Legend items with colors - showing actual component names from data -->
                 {% for label in stats.comp_labels %}
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-50 dark:border-slate-700/50 last:border-0">
@@ -218,15 +224,15 @@
     </div>
 
     <!-- Issues by Component Status Card (Balanced Horizontal) -->
-    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-[290px] flex flex-col">
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 h-auto lg:h-[290px] flex flex-col">
         <h4 class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2 flex-shrink-0">Issues by Component Status</h4>
-        <div class="flex flex-row h-full overflow-hidden gap-4">
+        <div class="flex flex-col lg:flex-row h-full overflow-hidden gap-4">
             <!-- Left: Chart -->
-            <div class="w-1/2 relative flex items-center justify-center">
+            <div class="w-full lg:w-1/2 relative flex items-center justify-center min-h-[150px]">
                 <canvas id="componentStatusChart"></canvas>
             </div>
             <!-- Right: Stats -->
-            <div class="w-1/2 flex flex-col justify-center gap-2">
+            <div class="w-full lg:w-1/2 flex flex-col justify-center gap-2">
                 <div class="flex items-center justify-between p-2 rounded bg-teal-50 dark:bg-teal-900/20 border border-teal-100 dark:border-teal-900/30">
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-teal-500"></span>
@@ -709,6 +715,21 @@
         }
         
         window.location.href = url.toString();
+    }
+
+    // Debounced Search Function
+    let searchTimeout;
+    function debounceDashboardSearch(query) {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            const url = new URL(window.location.href);
+            if (query) {
+                url.searchParams.set('search', query);
+            } else {
+                url.searchParams.delete('search');
+            }
+            window.location.href = url.toString();
+        }, 600); // 600ms debounce for better performance
     }
 
     // Fill component counts in legend

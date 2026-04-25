@@ -5,7 +5,7 @@ from django.db.models import Count, Case, When, Value, CharField, Q
 from django.contrib import messages
 from .models import Issue, CSVUpload, SheetConnection
 from .forms import CSVUploadForm, SheetConnectionForm
-from .utils import process_file
+from .utils import process_file, classify_status
 from django.core.paginator import Paginator
 import json
 import os
@@ -13,7 +13,7 @@ import csv
 from django.http import HttpResponse, JsonResponse
 from django.db.models.functions import TruncDate
 from django.utils import timezone
-from .utils import classify_status_detailed
+
 import pandas as pd
 
 def get_chart_stats(sheet_name=None, connection=None, status_filter=None, search_query=None):
@@ -23,24 +23,44 @@ def get_chart_stats(sheet_name=None, connection=None, status_filter=None, search
     if sheet_name and sheet_name != 'all':
         all_issues = all_issues.filter(sheet_name=sheet_name)
     if search_query:
-        all_issues = all_issues.filter(
+        search_filter = (
             Q(issue_message__icontains=search_query) |
             Q(component_name__icontains=search_query) |
-            Q(issue_id__icontains=search_query)
+            Q(issue_id__icontains=search_query) |
+            Q(mcm_comment__icontains=search_query)
         )
+        all_issues = all_issues.filter(search_filter)
+    
     all_issues = all_issues.order_by('-created_at')
     
-    # Calculate counts based on current connection/sheet but BEFORE status filter
-    # This ensures buttons always show the correct global counts for the current tab
+    # Calculate counts using advanced aggregation for maximum performance (single DB query)
+    # This ensures buttons and charts always show the correct global counts for the current tab
     base_counts_query = Issue.objects.all()
     if connection:
         base_counts_query = base_counts_query.filter(connection=connection)
     if sheet_name and sheet_name != 'all':
         base_counts_query = base_counts_query.filter(sheet_name=sheet_name)
     
-    total_count = base_counts_query.count()
-    fixed_count = base_counts_query.filter(status='Fixed').count()
-    pending_count = base_counts_query.filter(status='Pending').count()
+    # If search is active, we should apply it to counts as well to maintain consistency
+    # unless the user specifically wants "Global" counts even when searching.
+    # The requirement says "Counts and charts must match search results".
+    if search_query:
+        base_counts_query = base_counts_query.filter(
+            Q(issue_message__icontains=search_query) |
+            Q(component_name__icontains=search_query) |
+            Q(issue_id__icontains=search_query) |
+            Q(mcm_comment__icontains=search_query)
+        )
+
+    stats_agg = base_counts_query.aggregate(
+        total=Count('id'),
+        fixed=Count('id', filter=Q(status='Fixed')),
+        pending=Count('id', filter=Q(status='Pending'))
+    )
+    
+    total_count = stats_agg['total'] or 0
+    fixed_count = stats_agg['fixed'] or 0
+    pending_count = stats_agg['pending'] or 0
     unknown_count = total_count - fixed_count - pending_count
     
     # Now apply status filter to all_issues for the actual list/charts
@@ -163,15 +183,9 @@ def dashboard(request):
         ).order_by('-created_at').first()
     
     # SYNC LIVE DATA before rendering if it's a live connection
-    if current_connection:
+    if current_connection and current_connection.connection_type in ['google_sheets', 'excel_online']:
         from .services import sync_sheet_data
-        try:
-            # For live connections, sync on every page load to ensure "live" data
-            # For uploads, we can also sync to ensure DB matches file on disk
-            sync_sheet_data(current_connection)
-        except Exception as e:
-            print(f"Initial sync error: {e}")
-            # Continue with existing DB data if sync fails
+        sync_sheet_data(current_connection)
     
     # Get issues for current connection only
     if current_connection:
@@ -356,8 +370,8 @@ def dashboard_one(request):
     for it_data in all_issues_data:
         m_raw = it_data.get('mcm_comment') or ''
         c_raw = it_data.get('capanicus_comment') or ''
-        m = classify_status_detailed(m_raw)
-        c = classify_status_detailed(c_raw)
+        m = classify_status(m_raw)
+        c = classify_status(c_raw)
         
         if m in mcm_counts:
             mcm_counts[m] += 1
@@ -613,11 +627,18 @@ def analyze_file(request):
                 sheet_info = {}
                 for s in sheets:
                     df_temp = pd.read_excel(xls, sheet_name=s, nrows=0)
-                    from .utils import map_columns
-                    mapped, missing = map_columns(df_temp.columns)
+                    # USE AI for column mapping
+                    from .ai_service import analyze_columns_with_fallback
+                    df_sample = pd.read_excel(xls, sheet_name=s, nrows=10)
+                    ai_result = analyze_columns_with_fallback(
+                        columns=list(df_temp.columns),
+                        sample_data=df_sample.fillna('').to_dict('records')
+                    )
+                    
                     sheet_info[s] = {
-                        'mapped': mapped,
-                        'missing': missing
+                        'mapped': ai_result.mapping,
+                        'missing': ai_result.missing_columns or [],
+                        'is_ai': ai_result.success and not ai_result.error # True if it actually used AI
                     }
                 
                 # Get preview of first sheet
@@ -625,7 +646,10 @@ def analyze_file(request):
                 preview = {
                     'columns': list(df.columns),
                     'rows': df.fillna('').to_dict('records'),
-                    'total_rows': len(pd.read_excel(xls, sheet_name=sheets[0]))
+                    'total_rows': len(pd.read_excel(xls, sheet_name=sheets[0])),
+                    'mapped': sheet_info[sheets[0]]['mapped'],
+                    'missing': sheet_info[sheets[0]]['missing'],
+                    'is_ai': sheet_info[sheets[0]]['is_ai']
                 }
             
             # Clean up
@@ -639,16 +663,20 @@ def analyze_file(request):
             })
         else:
             # CSV file - return columns and preview
-            df = pd.read_csv(full_path, nrows=5)
-            from .utils import map_columns
-            mapped, missing = map_columns(df.columns)
+            df = pd.read_csv(full_path, nrows=10)
+            from .ai_service import analyze_columns_with_fallback
+            ai_result = analyze_columns_with_fallback(
+                columns=list(df.columns),
+                sample_data=df.fillna('').to_dict('records')
+            )
             
             preview = {
                 'columns': list(df.columns),
-                'rows': df.fillna('').to_dict('records'),
+                'rows': df[:5].fillna('').to_dict('records'), # Return only first 5 for UI preview
                 'total_rows': sum(1 for line in open(full_path)) - 1,
-                'mapped': mapped,
-                'missing': missing
+                'mapped': ai_result.mapping,
+                'missing': ai_result.missing_columns or [],
+                'is_ai': ai_result.success and not ai_result.error
             }
             
             default_storage.delete(temp_path)
@@ -1103,4 +1131,80 @@ def dashboard_live_data(request):
         'num_pages': paginator.num_pages,
         'current_page': issues_page.number,
         'last_sync': connection.last_sync.isoformat() if connection.last_sync else None
+    })
+def categorize_issues(request):
+    """View to handle manual categorization and column mapping correction."""
+    connection_id = request.GET.get('connection')
+    if not connection_id:
+        return redirect('landing_page')
+        
+    try:
+        connection = SheetConnection.objects.get(id=connection_id)
+    except SheetConnection.DoesNotExist:
+        return redirect('landing_page')
+        
+    # Get all available columns for re-mapping
+    available_columns = []
+    if connection.connection_type == 'upload' and connection.uploaded_file:
+        try:
+            import pandas as pd
+            file_path = connection.uploaded_file.path
+            if file_path.endswith(('.xlsx', '.xls')):
+                # Use current sheet if known
+                sheet_to_read = connection.sheet_name or 0
+                df_cols = pd.read_excel(file_path, sheet_name=sheet_to_read, nrows=0)
+                available_columns = list(df_cols.columns)
+            else:
+                df_cols = pd.read_csv(file_path, nrows=0)
+                available_columns = list(df_cols.columns)
+        except Exception as e:
+            print(f"Error reading columns for re-mapping: {e}")
+
+    uncategorized_issues = Issue.objects.filter(connection=connection, component_name="Uncategorized")
+    
+    if request.method == 'POST':
+        # ACTION 1: RE-MAP COLUMN (High Priority)
+        # If user chooses a different column for Category
+        new_mapped_col = request.POST.get('remap_component_column')
+        if new_mapped_col and new_mapped_col != (connection.column_mapping or {}).get('component_name'):
+            mapping = connection.column_mapping or {}
+            mapping['component_name'] = new_mapped_col
+            connection.column_mapping = mapping
+            connection.save()
+            
+            # RE-PROCESS DATA with new mapping
+            from .utils import process_file
+            Issue.objects.filter(connection=connection).delete()
+            process_file(connection.uploaded_file.path, connection=connection, manual_mapping=mapping)
+            
+            messages.success(request, f"Data re-processed using category column: {new_mapped_col}")
+            return redirect(f'/dashboard/?connection={connection.id}')
+
+        # ACTION 2: ROW-BY-ROW UPDATE
+        for issue in uncategorized_issues:
+            new_cat = request.POST.get(f'cat_{issue.id}')
+            if new_cat and new_cat != 'Uncategorized':
+                issue.component_name = new_cat
+                issue.save()
+        
+        # Re-check
+        still_uncat = Issue.objects.filter(connection=connection, component_name="Uncategorized").count()
+        if still_uncat == 0:
+            messages.success(request, "All items have been categorized successfully!")
+            return redirect(f'/dashboard/?connection={connection_id}')
+        else:
+            messages.info(request, f"Successfully categorized some items. {still_uncat} items remaining.")
+            return redirect(f'/categorize/?connection={connection_id}')
+        
+    categories = ['Video Meeting', 'Chats', 'Login/Auth', 'UI/UX', 'Network', 'File Transfer', 'General', 'Security']
+    
+    current_mapping = (connection.column_mapping or {}).get('component_name', 'Not Found')
+
+    return render(request, 'dashboard/categorize_issues.html', {
+        'connection': connection,
+        'issues': uncategorized_issues,
+        'categories': sorted(categories),
+        'available_columns': available_columns,
+        'current_mapping': current_mapping,
+        'count': uncategorized_issues.count()
     })

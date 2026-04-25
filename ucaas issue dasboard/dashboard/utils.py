@@ -6,68 +6,41 @@ def classify_status(comment):
     Classify issue status based on MCM Comments text.
     Returns: 'Fixed', 'Pending', or 'Unknown'
     """
-    if not isinstance(comment, str):
+    if not isinstance(comment, str) or not comment.strip():
         return 'Unknown'
     
-    comment = comment.lower().strip()
+    text = comment.lower().strip()
     
-    # Keywords for FIXED status
-    fixed_keywords = [
-        'fixed', 'resolved', 'closed', 'done', 'completed', 'solved', 
-        'working', 'works', 'verified', 'approved', 'passed', 'success',
-        'ok', 'okay', 'fine', 'corrected', 'addressed', 'implemented'
+    # Priority 1: Check for explicit PENDING/IN-PROGRESS keywords first 
+    # to avoid "not fixed" being matched as "fixed"
+    pending_patterns = [
+        r'\bpending\b', r'\bopen\b', r'\bin progress\b', r'\bwip\b', 
+        r'\bnot fixed\b', r'\bnot resolved\b', r'\bongoing\b', 
+        r'\binvestigating\b', r'\bworking on it\b', r'\bto be fixed\b', 
+        r'\bnot done\b', r'\bincomplete\b', r'\bawaiting\b', r'\bhold\b', 
+        r'\bblocked\b', r'\bdeferred\b', r'\bbacklog\b', r'\btodo\b', 
+        r'\bnot working\b', r'\bissue remains\b', r'\bstill present\b', 
+        r'\breopen\b', r'\bnot solved\b', r'\btesting\b', r'\bunder review\b'
     ]
     
-    # Keywords for PENDING status
-    pending_keywords = [
-        'pending', 'open', 'in progress', 'not fixed', 'not resolved',
-        'ongoing', 'under review', 'investigating', 'working on it',
-        'to be fixed', 'not done', 'incomplete', 'awaiting', 'hold',
-        'blocked', 'deferred', 'backlog', 'todo', 'not working',
-        'issue remains', 'still present', 'reopen', 'not solved'
-    ]
-    
-    # Check for fixed keywords
-    for kw in fixed_keywords:
-        if re.search(r'\b' + re.escape(kw) + r'\b', comment):
-            return 'Fixed'
-    
-    # Check for pending keywords
-    for kw in pending_keywords:
-        if re.search(r'\b' + re.escape(kw) + r'\b', comment):
+    for pattern in pending_patterns:
+        if re.search(pattern, text):
             return 'Pending'
+    
+    # Priority 2: Check for FIXED keywords
+    fixed_patterns = [
+        r'\bfixed\b', r'\bresolved\b', r'\bclosed\b', r'\bdone\b', 
+        r'\bcompleted\b', r'\bsolved\b', r'\bverified\b', r'\bapproved\b', 
+        r'\bpassed\b', r'\bsuccess\b', r'\bcorrected\b', r'\baddressed\b', 
+        r'\bimplemented\b', r'\bworks\b', r'\bok\b', r'\bokay\b', r'\bfine\b'
+    ]
+    
+    for pattern in fixed_patterns:
+        if re.search(pattern, text):
+            return 'Fixed'
     
     return 'Unknown'
 
-def classify_status_detailed(comment):
-    if not isinstance(comment, str) or not comment.strip():
-        return 'Unknown'
-    text = comment.lower()
-    fixed_kw = [
-        'fixed','resolved','closed','done','completed','solved','verified','approved','passed','success','corrected','addressed','implemented','working fine','works','ok','okay'
-    ]
-    inprog_kw = [
-        'in progress','ongoing','under review','investigating','working on it','wip','progress','testing','test in progress'
-    ]
-    pending_kw = [
-        'pending','open','to be fixed','not fixed','not resolved','awaiting','hold','blocked','deferred','backlog','todo','reopen','not solved','not working'
-    ]
-    for kw in fixed_kw:
-        if re.search(r'\b' + re.escape(kw) + r'\b', text):
-            return 'Fixed'
-    for kw in inprog_kw:
-        if re.search(r'\b' + re.escape(kw) + r'\b', text):
-            return 'In Progress'
-    for kw in pending_kw:
-        if re.search(r'\b' + re.escape(kw) + r'\b', text):
-            return 'Pending'
-    if text.strip() in ['fixed','resolved','closed','done','completed','solved']:
-        return 'Fixed'
-    if text.strip() in ['in progress','progress','wip','testing']:
-        return 'In Progress'
-    if text.strip() in ['pending','open','blocked','hold','deferred','backlog']:
-        return 'Pending'
-    return 'Unknown'
 def map_columns(df_columns):
     """
     Standardize column names based on user rules.
@@ -84,11 +57,11 @@ def map_columns(df_columns):
         },
         'issue_message': {
             'standard': 'Issue Message',
-            'variations': ["issue message", "error", "issue", "message", "bug description", "issues", "description"]
+            'variations': ["issue message", "error", "issue", "message", "bug description", "issues", "description", "task name", "task", "subject"]
         },
         'mcm_comment': {
             'standard': 'MCM Comments',
-            'variations': ["mcm comments", "comments", "comment", "remarks", "notes", "status", "fixed", "resolution", "test", "testing status", "mcm status"]
+            'variations': ["mcm comments", "comments", "comment", "remarks", "notes", "status", "fixed", "resolution", "test", "testing status", "mcm status", "outcome"]
         }
     }
     
@@ -243,12 +216,9 @@ def process_dataframe(df, sheet_name, all_sheets_data, connection=None, manual_m
     
     # DEBUG: Print found columns
     print(f"\n=== Processing Sheet: {sheet_name} ===")
-    print(f"Original columns: {list(df.columns)}")
-    print(f"Mapped columns: {mapped_cols}")
     
-    # If required columns are missing, we still want to show the tab if it has any data
-    if missing_cols:
-        print(f"Sheet {sheet_name} missing columns: {missing_cols}. Attempting to extract what we can.")
+    # Check if we have a component_name mapping
+    has_category_col = mapped_cols.get('component_name') is not None
     
     # If the sheet is completely empty, we still want it to show up in the UI
     if df.empty:
@@ -298,8 +268,8 @@ def process_dataframe(df, sheet_name, all_sheets_data, connection=None, manual_m
         if not issue_id or str(issue_id).lower() in ['nan', 'none', '']:
             issue_id = f"ID-{index + 1:04d}"
         
-        # Get Component Name
-        component = ""
+        # Get Component Name - STRICTLY FROM MAPPED COLUMN
+        component = "Uncategorized"
         raw_comp = row.get('component_name')
         if not pd.isna(raw_comp):
             if isinstance(raw_comp, float) and raw_comp.is_integer():
@@ -317,7 +287,7 @@ def process_dataframe(df, sheet_name, all_sheets_data, connection=None, manual_m
         issue_data = {
             'sheet_name': actual_sheet_name,
             'issue_id': issue_id,
-            'component_name': component,
+            'component_name': component or "Uncategorized",
             'issue_message': issue_val or "No message provided",
             'screenshot_url': str(row.get('screenshot_url', '')) if not pd.isna(row.get('screenshot_url')) else "",
             'capanicus_comment': str(row.get('capanicus_comment', '')) if not pd.isna(row.get('capanicus_comment')) else "",
@@ -334,6 +304,7 @@ def process_dataframe(df, sheet_name, all_sheets_data, connection=None, manual_m
         
         all_sheets_data.append(issue_data)
         rows_added += 1
+
     
     # If no rows were added (e.g. all rows were blank), add a placeholder
     if rows_added == 0:

@@ -16,4 +16,5 @@ urlpatterns = [
     path('connections/<int:connection_id>/download/', views.download_connection, name='download_connection'),
     path('api/dashboard/live/', views.dashboard_live_data, name='dashboard_live_data'),
     path('api/check-connection-name/', views.check_connection_name, name='check_connection_name'),
+    path('categorize/', views.categorize_issues, name='categorize_issues'),
 ]
